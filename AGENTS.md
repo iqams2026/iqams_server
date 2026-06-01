@@ -13,9 +13,9 @@
 
 ---
 
-# Primary Goal
+# Purpose
 
-Build a maintainable, scalable, secure, and auditable backend platform for the Internal Quality Assurance Management System (IQAMS).
+Build a maintainable, scalable, secure, and auditable backend platform for IQAMS.
 
 Prioritize:
 
@@ -28,373 +28,80 @@ Prioritize:
 Avoid:
 
 - Architectural drift
-- Direct database access outside repositories
-- Business logic inside controllers
 - Duplicate implementations
-- Inconsistent API responses
+- Inconsistent patterns
+- Unnecessary complexity
 
 ---
 
-# Required Reading
+# Guidelines Directory
 
-Before making changes, review the relevant guideline documents.
+The `guidelines/` directory is the source of truth for all backend development standards.
 
-## Core Architecture
+Before implementing any feature, identify and review the relevant guideline documents.
 
-- ./guidelines/architecture.md
+## Core Guidelines
 
-Defines:
+### Architecture
 
-- Project structure
-- Module organization
-- Dependency rules
-- Data flow
-- Layer responsibilities
+`./guidelines/architecture.md`
 
----
+### API Standards
 
-## API Standards
+`./guidelines/api-standards.md`
 
-- ./guidelines/api-standards.md
+### Database Guidelines
 
-Defines:
+`./guidelines/database-guidelines.md`
 
-- REST conventions
-- Response envelopes
-- Pagination
-- Search
-- Filtering
-- Endpoint naming
+### Prisma Guidelines
 
----
+`./guidelines/prisma-guidelines.md`
 
-## Database Guidelines
+### Validation Guidelines
 
-- ./guidelines/database-guidelines.md
+`./guidelines/validation-guidelines.md`
 
-Defines:
+### Authorization Guidelines
 
-- Database design
-- Relationships
-- Naming conventions
-- Migrations
+`./guidelines/authorization-guidelines.md`
+
+### Error Handling Guidelines
+
+`./guidelines/error-handling.md`
 
 ---
 
-## Prisma Guidelines
-
-- ./guidelines/prisma-guidelines.md
-
-Defines:
-
-- Prisma usage
-- Repository rules
-- Query standards
-- Client management
-
----
-
-## Validation Guidelines
-
-- ./guidelines/validation-guidelines.md
-
-Defines:
-
-- Zod schemas
-- Request validation
-- Environment validation
-- Validation middleware
-
----
-
-## Authorization Guidelines
-
-- ./guidelines/authorization-guidelines.md
-
-Defines:
-
-- RBAC
-- Permissions
-- Permission naming
-- Authorization checks
-
----
-
-## Error Handling Guidelines
-
-- ./guidelines/error-handling.md
-
-Defines:
-
-- Error hierarchy
-- Error middleware
-- Response standards
-
----
-
-# Locked Architecture Decisions
-
-The following architectural decisions are considered project standards.
-
----
-
-## Architecture
-
-- Hybrid Modular Architecture
-
----
-
-## Data Flow
-
-```txt
-Request
-↓
-Route
-↓
-Validation
-↓
-Controller
-↓
-Service
-↓
-Repository
-↓
-Prisma
-↓
-Database
-```
-
----
-
-## Repository Pattern
-
-Controllers must never access Prisma directly.
-
-Services must never access Prisma directly.
-
-Only repositories may interact with Prisma.
-
----
-
-## Validation
-
-- Zod
-
-Used for:
-
-- Request Bodies
-- Route Parameters
-- Query Parameters
-- Environment Variables
-
----
-
-## API Style
-
-- Hybrid REST
-
-Use REST for resources.
-
-Use action endpoints for business workflows.
-
-Examples:
-
-```txt
-POST /accreditation/:id/approve
-
-POST /accreditation/:id/reject
-
-POST /reports/generate
-```
-
----
-
-## API Documentation
-
-- Code-First OpenAPI
-
-Flow:
-
-```txt
-Backend Code
-↓
-OpenAPI
-↓
-Frontend Generated Types
-```
-
-Backend contracts are the source of truth.
-
----
-
-## Authentication
-
-- Auth.js
-- Session/Cookie Based Authentication
-
-Do not introduce separate JWT systems without justification.
-
----
-
-## Authorization
-
-- RBAC + Permissions
-
-Permissions are the source of truth.
-
-Roles are collections of permissions.
-
-Prefer:
-
-```txt
-students.create
-```
-
-over:
-
-```txt
-ADMIN
-```
-
-checks.
-
----
-
-## Audit Logging
-
-Audit important business events.
-
-Examples:
-
-- Approvals
-- Rejections
-- Status Changes
-- User Changes
-- Permission Changes
-
----
-
-## Error Handling
-
-- Structured Error System
-- Global Error Middleware
-
-All API errors must use standardized responses.
-
----
-
-## API Responses
-
-All endpoints must use the standard response envelope.
-
-Success:
-
-```json
-{
-  "success": true,
-  "data": {}
-}
-```
-
-Error:
-
-```json
-{
-  "success": false,
-  "message": "Error message",
-  "code": "ERROR_CODE"
-}
-```
-
----
-
-## Logging
-
-- Pino
-
-Do not use console.log for application logging.
-
-Use centralized logging.
-
----
-
-## Prisma
-
-- Single Shared Prisma Client
-
-Only repositories may import Prisma Client.
-
----
-
-## Dependency Management
-
-- Direct Instantiation
-
-Do not introduce dependency injection frameworks.
-
----
-
-## Data Access
-
-Large datasets must support:
-
-- Pagination
-- Search
-- Filtering
-
-Implementation must occur server-side.
-
----
-
-## File Storage
-
-Use Object Storage Abstractions.
-
-Do not couple business logic to local filesystem storage.
-
-Storage providers must be interchangeable.
+# Development Workflow
+
+Before implementing a feature:
+
+1. Identify the owning module.
+2. Review the relevant guideline documents.
+3. Search existing implementations.
+4. Reuse established patterns.
+5. Follow architecture and naming conventions.
+6. Maintain consistency with the rest of the codebase.
 
 ---
 
 # General Rules
 
-Before implementing a feature:
-
-1. Read relevant guideline documents.
-2. Search existing implementations.
-3. Reuse existing patterns.
-4. Reuse existing repositories.
-5. Reuse existing services.
-6. Reuse existing validation schemas.
-7. Reuse existing permission patterns.
-8. Reuse existing response patterns.
+- Follow the guidelines before introducing new patterns.
+- Prefer consistency over personal preference.
+- Reuse existing implementations whenever possible.
+- Do not introduce architectural changes without justification.
+- Ask for clarification when requirements conflict with established standards.
 
 ---
 
-# Forbidden Practices
+# Priority Order
 
-Do not:
+When making decisions:
 
-- Import Prisma outside repositories
-- Perform business logic inside controllers
-- Access the database directly from controllers
-- Access the database directly from services
-- Return inconsistent API responses
-- Skip validation
-- Hardcode permissions
-- Create additional Prisma clients
-- Introduce architectural patterns without justification
-- Bypass audit logging for important business actions
+1. Follow the relevant guideline document.
+2. Follow existing project patterns.
+3. Prefer consistency over novelty.
+4. Ask before introducing new architecture.
 
----
-
-# Decision Framework
-
-When uncertain:
-
-1. Follow architecture.md.
-2. Follow existing implementations.
-3. Prefer consistency over personal preference.
-4. Ask for clarification before introducing architectural changes.
-
-Maintain long-term consistency across the entire codebase.
+The `guidelines/` directory is the authoritative source for backend standards.
