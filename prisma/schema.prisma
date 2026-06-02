@@ -1,0 +1,902 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // Assuming PostgreSQL to fully support Enums
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum InstitutionType {
+  INSTITUTE_OF_NATIONAL_IMPORTANCE
+  DEEMED_UNIVERSITY
+  UNIVERSITY
+  AUTONOMOUS
+  NON_AUTONOMOUS
+  OTHER
+}
+
+enum OwnershipType {
+  CENTRAL_GOVERNMENT
+  STATE_GOVERNMENT
+  GRANT_IN_AID
+  SELF_FINANCING
+  OTHER
+}
+
+enum AccreditationStatus {
+  APPLYING_FIRST_TIME
+  ACCREDITED_2_YEARS
+  ACCREDITED_3_YEARS
+  ACCREDITED_5_YEARS
+  ACCREDITED_6_YEARS
+  NOT_ACCREDITED
+  WITHDRAWN
+  NOT_ELIGIBLE
+  ELIGIBLE_NOT_APPLIED
+}
+
+enum Designation {
+  PROFESSOR
+  ASSOCIATE_PROFESSOR
+  ASSISTANT_PROFESSOR
+  HOD
+  DEAN
+  PRINCIPAL
+}
+
+enum EmploymentType {
+  REGULAR
+  CONTRACTUAL
+  VISITING
+  ADJUNCT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AdmissionType {
+  REGULAR
+  LATERAL_ENTRY
+  SUPERNUMERARY
+  MULTIPLE_ENTRY
+}
+
+enum CourseType {
+  BASIC_SCIENCE
+  BASIC_ENGINEERING
+  HUMANITIES
+  PROGRAM_CORE
+  PROGRAM_ELECTIVE
+  OPEN_ELECTIVE
+  PROJECT
+  INTERNSHIP
+}
+
+enum AssessmentCategory {
+  INTERNAL
+  EXTERNAL
+  PRACTICAL
+  ASSIGNMENT
+  PROJECT
+  VIVA
+}
+
+enum CorrelationLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum SurveyType {
+  EXIT_SURVEY
+  ALUMNI_SURVEY
+  EMPLOYER_SURVEY
+  FACULTY_SURVEY
+}
+
+enum EventLevel {
+  INTRA_COLLEGE
+  STATE
+  NATIONAL
+  INTERNATIONAL
+}
+
+enum EventType {
+  WORKSHOP
+  SEMINAR
+  HACKATHON
+  FDP
+  WEBINAR
+  CONFERENCE
+}
+
+enum PublicationType {
+  JOURNAL
+  CONFERENCE
+  BOOK_CHAPTER
+  PATENT
+}
+
+enum ProjectType {
+  MINI_PROJECT
+  MAJOR_PROJECT
+  CAPSTONE
+  RESEARCH
+}
+
+enum ResultStatus {
+  PASS
+  FAIL
+  BACKLOG
+  DETAINED
+}
+
+// ==========================================
+// MODELS (Core Entities)
+// ==========================================
+
+model Institution {
+  id                      String          @id @default(uuid())
+  name                    String
+  institutionType         InstitutionType
+  ownershipType           OwnershipType
+  establishmentYear       Int
+  hoiFacultyId            String?         @unique
+  nbaCoordinatorFacultyId String?         @unique
+
+  // Relations
+  departments    Department[]
+  hoi            Faculty?     @relation("HoiToInstitution", fields: [hoiFacultyId], references: [id])
+  nbaCoordinator Faculty?     @relation("NbaCoordToInstitution", fields: [nbaCoordinatorFacultyId], references: [id])
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([deletedAt])
+}
+
+model University {
+  id      String  @id @default(uuid())
+  name    String
+  address String?
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([deletedAt])
+}
+
+model Department {
+  id            String @id @default(uuid())
+  institutionId String
+  name          String
+
+  // Relations
+  institution Institution @relation(fields: [institutionId], references: [id])
+  programs    Program[]
+  faculties   Faculty[]
+  events      Event[]
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@unique([institutionId, name]) // Business Unique
+  @@index([institutionId])
+  @@index([deletedAt])
+}
+
+model Program {
+  id               String @id @default(uuid())
+  departmentId     String
+  name             String
+  degreeTitle      String
+  sanctionedIntake Int
+
+  // Relations
+  department           Department             @relation(fields: [departmentId], references: [id])
+  accreditations       ProgramAccreditation[]
+  students             Student[]
+  courses              Course[]
+  peos                 PEO[]
+  pos                  PO[]
+  psos                 PSO[]
+  assessmentComponents AssessmentComponent[]
+  poAttainments        POAttainment[]
+  psoAttainments       PSOAttainment[]
+  surveys              Survey[]
+  projects             Project[]
+  sarReports           SarReport[]
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@unique([departmentId, name])
+  @@index([departmentId])
+  @@index([deletedAt])
+}
+
+model ProgramAccreditation {
+  id                String              @id @default(uuid())
+  programId         String
+  accreditationType AccreditationStatus
+  startDate         DateTime
+  endDate           DateTime
+
+  // Relations
+  program Program @relation(fields: [programId], references: [id])
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([programId])
+}
+
+model Faculty {
+  id           String      @id @default(uuid())
+  departmentId String
+  employeeCode String      @unique
+  fullName     String
+  phone        String
+  email        String      @unique
+  address      String?
+  designation  Designation
+
+  // Relations
+  department                Department           @relation(fields: [departmentId], references: [id])
+  publications              FacultyPublication[]
+  guidedProjects            Project[]
+  institutionAsHoi          Institution?         @relation("HoiToInstitution")
+  institutionAsNbaCoordinator Institution?       @relation("NbaCoordToInstitution")
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([departmentId])
+  @@index([deletedAt])
+}
+
+model FacultyPublication {
+  id              String          @id @default(uuid())
+  facultyId       String
+  title           String
+  publicationType PublicationType
+  doi             String?
+
+  // Relations
+  faculty Faculty @relation(fields: [facultyId], references: [id])
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([facultyId])
+}
+
+model Student {
+  id                 String @id @default(uuid())
+  programId          String
+  rollNumber         String @unique
+  registrationNumber String @unique
+  fullName           String
+  gender             Gender
+  email              String @unique
+  phone              String
+
+  // Relations
+  program             Program                     @relation(fields: [programId], references: [id])
+  academicRecords     StudentAcademicRecord[]
+  assessmentScores    StudentAssessmentScore[]
+  internships         Internship[]
+  placements          Placement[]
+  courseResults       StudentCourseResult[]
+  projectMemberships  ProjectStudent[]
+  eventParticipations StudentEventParticipation[]
+  higherStudies       HigherStudy[]
+  entrepreneurships   Entrepreneurship[]
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([programId])
+  @@index([deletedAt])
+}
+
+// ==========================================
+// MODELS (Academic & Curriculum)
+// ==========================================
+
+model StudentAcademicRecord {
+  id        String @id @default(uuid())
+  studentId String
+  semester  Int
+  sgpa      Float
+  cgpa      Float
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@unique([studentId, semester])
+  @@index([studentId])
+}
+
+model Course {
+  id          String @id @default(uuid())
+  programId   String
+  courseCode  String
+  courseTitle String
+  credits     Float
+
+  // Relations
+  program        Program               @relation(fields: [programId], references: [id])
+  courseOutcomes CourseOutcome[]
+  assessments    Assessment[]
+  coAttainments  COAttainment[]
+  studentResults StudentCourseResult[]
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@unique([programId, courseCode])
+  @@index([programId])
+  @@index([deletedAt])
+}
+
+model CourseOutcome {
+  id        String @id @default(uuid())
+  courseId  String
+  code      String
+  statement String
+
+  // Relations
+  course              Course               @relation(fields: [courseId], references: [id])
+  assessmentQuestions AssessmentQuestion[]
+  coAttainments       COAttainment[]
+  poMappings          COPOMapping[]
+  psoMappings         COPSOMapping[]
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@unique([courseId, code])
+  @@index([courseId])
+}
+
+model PEO {
+  id          String @id @default(uuid())
+  programId   String
+  code        String
+  description String
+
+  // Relations
+  program Program @relation(fields: [programId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([programId, code])
+  @@index([programId])
+}
+
+model PO {
+  id          String @id @default(uuid())
+  programId   String
+  code        String
+  description String
+
+  // Relations
+  program         Program           @relation(fields: [programId], references: [id])
+  poAttainments   POAttainment[]
+  surveyResponses SurveyResponse[]
+  coMappings      COPOMapping[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([programId, code])
+  @@index([programId])
+}
+
+model PSO {
+  id          String @id @default(uuid())
+  programId   String
+  code        String
+  description String
+
+  // Relations
+  program        Program         @relation(fields: [programId], references: [id])
+  psoAttainments PSOAttainment[]
+  coMappings     COPSOMapping[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([programId, code])
+  @@index([programId])
+}
+
+// ==========================================
+// MODELS (Assessments & Attainment)
+// ==========================================
+
+model AssessmentComponent {
+  id            String             @id @default(uuid())
+  programId     String
+  name          String
+  componentType AssessmentCategory
+
+  // Relations
+  program     Program      @relation(fields: [programId], references: [id])
+  assessments Assessment[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([programId])
+}
+
+model Assessment {
+  id                    String   @id @default(uuid())
+  courseId              String
+  assessmentComponentId String
+  conductedOn           DateTime
+
+  // Relations
+  course              Course                   @relation(fields: [courseId], references: [id])
+  assessmentComponent AssessmentComponent      @relation(fields: [assessmentComponentId], references: [id])
+  questions           AssessmentQuestion[]
+  studentScores       StudentAssessmentScore[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([courseId])
+  @@index([assessmentComponentId])
+}
+
+model AssessmentQuestion {
+  id           String @id @default(uuid())
+  assessmentId String
+  mappedCoId   String
+  marks        Float
+
+  // Relations
+  assessment    Assessment             @relation(fields: [assessmentId], references: [id])
+  mappedCo      CourseOutcome          @relation(fields: [mappedCoId], references: [id])
+  studentScores StudentQuestionScore[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([assessmentId])
+}
+
+model StudentAssessmentScore {
+  id           String @id @default(uuid())
+  assessmentId String
+  studentId    String
+  totalMarks   Float
+
+  // Relations
+  assessment     Assessment             @relation(fields: [assessmentId], references: [id])
+  student        Student                @relation(fields: [studentId], references: [id])
+  questionScores StudentQuestionScore[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([assessmentId, studentId])
+  @@index([assessmentId])
+  @@index([studentId])
+}
+
+model StudentQuestionScore {
+  id                  String @id @default(uuid())
+  studentAssessmentId String
+  questionId          String
+  marksObtained       Float
+
+  // Relations
+  studentAssessment StudentAssessmentScore @relation(fields: [studentAssessmentId], references: [id])
+  question          AssessmentQuestion     @relation(fields: [questionId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([studentAssessmentId, questionId])
+}
+
+model COAttainment {
+  id              String @id @default(uuid())
+  courseId        String
+  coId            String
+  attainmentLevel Float
+
+  // Relations
+  course Course        @relation(fields: [courseId], references: [id])
+  co     CourseOutcome @relation(fields: [coId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([courseId, coId])
+}
+
+model POAttainment {
+  id                String @id @default(uuid())
+  programId         String
+  poId              String
+  overallAttainment Float
+
+  // Relations
+  program Program @relation(fields: [programId], references: [id])
+  po      PO      @relation(fields: [poId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([programId, poId])
+}
+
+model PSOAttainment {
+  id                String @id @default(uuid())
+  programId         String
+  psoId             String
+  overallAttainment Float
+
+  // Relations
+  program Program @relation(fields: [programId], references: [id])
+  pso     PSO     @relation(fields: [psoId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([programId, psoId])
+}
+
+// ==========================================
+// MODELS (Surveys & Extras)
+// ==========================================
+
+model Survey {
+  id           String     @id @default(uuid())
+  programId    String
+  surveyType   SurveyType
+  academicYear String
+
+  // Relations
+  program   Program          @relation(fields: [programId], references: [id])
+  responses SurveyResponse[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([programId])
+}
+
+model SurveyResponse {
+  id       String @id @default(uuid())
+  surveyId String
+  poId     String
+  score    Float
+
+  // Relations
+  survey Survey @relation(fields: [surveyId], references: [id])
+  po     PO     @relation(fields: [poId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([surveyId])
+}
+
+model Project {
+  id             String      @id @default(uuid())
+  programId      String
+  guideFacultyId String
+  title          String
+  projectType    ProjectType
+
+  // Relations
+  program      Program          @relation(fields: [programId], references: [id])
+  guideFaculty Faculty          @relation(fields: [guideFacultyId], references: [id])
+  students     ProjectStudent[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([programId])
+}
+
+model Internship {
+  id            String @id @default(uuid())
+  studentId     String
+  companyName   String
+  durationWeeks Int
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model Placement {
+  id          String @id @default(uuid())
+  studentId   String
+  companyName String
+  packageLpa  Float
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model Event {
+  id           String    @id @default(uuid())
+  departmentId String
+  title        String
+  eventType    EventType
+
+  // Relations
+  department Department                  @relation(fields: [departmentId], references: [id])
+  students   StudentEventParticipation[]
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([departmentId])
+}
+
+model EvidenceDocument {
+  id         String @id @default(uuid())
+  entityType String // Could be converted to enum depending on scope (e.g. "EVENT", "PROJECT")
+  entityId   String
+  fileUrl    String
+
+  // Lifecycle
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([entityType, entityId])
+}
+
+model SarReport {
+  id           String @id @default(uuid())
+  programId    String
+  academicYear String
+  pdfUrl       String
+
+  // Relations
+  program Program @relation(fields: [programId], references: [id])
+
+  // Lifecycle
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([programId])
+}
+
+// ==========================================
+// JOIN TABLES & MAPPINGS (Explicit Many-to-Many)
+// ==========================================
+
+model COPOMapping {
+  id               String           @id @default(uuid())
+  coId             String
+  poId             String
+  correlationLevel CorrelationLevel
+
+  // Relations
+  co CourseOutcome @relation(fields: [coId], references: [id])
+  po PO            @relation(fields: [poId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([coId, poId])
+}
+
+model COPSOMapping {
+  id               String           @id @default(uuid())
+  coId             String
+  psoId            String
+  correlationLevel CorrelationLevel
+
+  // Relations
+  co  CourseOutcome @relation(fields: [coId], references: [id])
+  pso PSO           @relation(fields: [psoId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([coId, psoId])
+}
+
+model StudentCourseResult {
+  id         String @id @default(uuid())
+  studentId  String
+  courseId   String
+  totalMarks Float
+  grade      String
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([studentId, courseId])
+}
+
+model ProjectStudent {
+  id        String @id @default(uuid())
+  projectId String
+  studentId String
+
+  // Relations
+  project Project @relation(fields: [projectId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([projectId, studentId])
+  @@index([studentId])
+}
+
+model StudentEventParticipation {
+  id        String  @id @default(uuid())
+  eventId   String
+  studentId String
+  award     String?
+
+  // Relations
+  event   Event   @relation(fields: [eventId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([eventId, studentId])
+  @@index([studentId])
+}
+
+// ==========================================
+// MODELS (Post-Graduation Outcomes)
+// ==========================================
+
+model HigherStudy {
+  id             String @id @default(uuid())
+  studentId      String
+  universityName String
+  courseName     String
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model Entrepreneurship {
+  id          String  @id @default(uuid())
+  studentId   String
+  startupName String
+  registered  Boolean
+
+  // Relations
+  student Student @relation(fields: [studentId], references: [id])
+
+  // Lifecycle
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
