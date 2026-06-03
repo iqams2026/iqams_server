@@ -2,12 +2,12 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql" // Assuming PostgreSQL to fully support Enums
-  url      = env("DATABASE_URL")
 }
 
 // ==========================================
@@ -142,9 +142,38 @@ enum ResultStatus {
   DETAINED
 }
 
+enum UserRole {
+  ADMINISTRATOR
+  IQAC
+  HOD
+  FACULTY
+  STUDENT
+}
+
 // ==========================================
 // MODELS (Core Entities)
 // ==========================================
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  role         UserRole @default(FACULTY)
+  isActive     Boolean  @default(true)
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@index([deletedAt])
+  @@index([isActive])
+}
+
+
 
 model Institution {
   id                      String          @id @default(uuid())
