@@ -17,3 +17,20 @@ export function validateBody<TSchema extends ZodType>(schema: TSchema) {
     return next();
   };
 }
+
+export function validateQuery<TSchema extends ZodType>(schema: TSchema) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.query);
+
+    if (!result.success) {
+      return next({
+        statusCode: 422,
+        code: "VALIDATION_ERROR",
+        message: result.error.issues[0]?.message ?? "Invalid query parameters",
+      });
+    }
+
+    res.locals.validatedQuery = result.data;
+    return next();
+  };
+}

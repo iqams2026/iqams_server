@@ -173,6 +173,23 @@ model User {
   @@index([isActive])
 }
 
+model EmailOtpVerification {
+  id         String    @id @default(uuid())
+  email      String
+  purpose    String
+  otpHash    String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  consumedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email, purpose])
+  @@index([expiresAt])
+}
+
 
 
 model Institution {
