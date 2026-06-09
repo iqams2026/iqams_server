@@ -206,6 +206,7 @@ export class InstitutionRepository {
           createdById: input.createdById,
           email: input.iqacEmail,
           fullName: input.iqacName,
+          institutionId: institution.id,
           passwordHash: input.iqacPasswordHash,
           role: "IQAC",
         },

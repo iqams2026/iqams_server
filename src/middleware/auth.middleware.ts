@@ -25,6 +25,7 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
 
   req.user = {
     id: payload.id,
+    institutionId: payload.institutionId ?? null,
     role: payload.role,
   };
 

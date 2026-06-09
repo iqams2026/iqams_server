@@ -161,6 +161,12 @@ model User {
   fullName     String
   role         UserRole @default(FACULTY)
   isActive     Boolean  @default(true)
+  institutionId String?
+  facultyId     String?  @unique
+
+  // Relations
+  institution Institution? @relation(fields: [institutionId], references: [id])
+  faculty     Faculty?     @relation(fields: [facultyId], references: [id])
 
   // Lifecycle & Audit
   createdAt   DateTime  @default(now())
@@ -171,6 +177,7 @@ model User {
 
   @@index([deletedAt])
   @@index([isActive])
+  @@index([institutionId])
 }
 
 model EmailOtpVerification {
@@ -203,6 +210,7 @@ model Institution {
 
   // Relations
   departments    Department[]
+  users          User[]
   hoi            Faculty?     @relation("HoiToInstitution", fields: [hoiFacultyId], references: [id])
   nbaCoordinator Faculty?     @relation("NbaCoordToInstitution", fields: [nbaCoordinatorFacultyId], references: [id])
 
@@ -322,6 +330,7 @@ model Faculty {
   department                Department           @relation(fields: [departmentId], references: [id])
   publications              FacultyPublication[]
   guidedProjects            Project[]
+  user                      User?
   institutionAsHoi          Institution?         @relation("HoiToInstitution")
   institutionAsNbaCoordinator Institution?       @relation("NbaCoordToInstitution")
 

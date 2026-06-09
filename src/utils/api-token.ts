@@ -5,6 +5,7 @@ const tokenTtlSeconds = 60 * 60 * 8;
 type ApiTokenPayload = {
   exp: number;
   id: string;
+  institutionId?: string | null;
   role: string;
 };
 

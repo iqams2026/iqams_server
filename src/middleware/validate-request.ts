@@ -34,3 +34,20 @@ export function validateQuery<TSchema extends ZodType>(schema: TSchema) {
     return next();
   };
 }
+
+export function validateParams<TSchema extends ZodType>(schema: TSchema) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const result = schema.safeParse(req.params);
+
+    if (!result.success) {
+      return next({
+        statusCode: 422,
+        code: "VALIDATION_ERROR",
+        message: result.error.issues[0]?.message ?? "Invalid route parameters",
+      });
+    }
+
+    res.locals.validatedParams = result.data;
+    return next();
+  };
+}

@@ -11,7 +11,11 @@ function getRequiredEnv(name: string) {
 }
 
 function getSmtpUser() {
-  return process.env.SMTP_USER ?? process.env.GMAIL_ID ?? getRequiredEnv("SMTP_USER");
+  return (
+    process.env.SMTP_USER ??
+    process.env.GMAIL_ID ??
+    getRequiredEnv("SMTP_USER")
+  );
 }
 
 function getSmtpPass() {
@@ -22,7 +26,12 @@ function getSmtpPass() {
   );
 }
 
-export async function sendMail(options: { subject: string; text: string; to: string }) {
+export async function sendMail(options: {
+  html?: string;
+  subject: string;
+  text: string;
+  to: string;
+}) {
   const smtpUser = getSmtpUser();
 
   const transporter = nodemailer.createTransport({
@@ -37,6 +46,10 @@ export async function sendMail(options: { subject: string; text: string; to: str
 
   await transporter.sendMail({
     from: process.env.SMTP_FROM ?? smtpUser,
+    ...(options.html ? { html: options.html } : {}),
+    ...(process.env.SMTP_REPLY_TO
+      ? { replyTo: process.env.SMTP_REPLY_TO }
+      : {}),
     subject: options.subject,
     text: options.text,
     to: options.to,

@@ -1,7 +1,6 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
-
 import { ApiError } from "../../common/errors/api-error.js";
 import { sendMail } from "../../utils/mailer.js";
+import { generateNumericOtp, hashOtp, verifyOtpHash } from "../../utils/otp.js";
 import { hashPassword } from "../../utils/password.js";
 import { InstitutionRepository } from "./institution.repository.js";
 import type {
@@ -13,32 +12,6 @@ import type {
 
 const otpTtlMinutes = 10;
 const maxOtpAttempts = 5;
-
-function getOtpSecret() {
-  return (
-    process.env.OTP_SECRET ??
-    process.env.API_TOKEN_SECRET ??
-    process.env.AUTH_TOKEN_SECRET ??
-    "iqams-local-development-otp-secret"
-  );
-}
-
-function hashOtp(email: string, otp: string) {
-  return createHmac("sha256", getOtpSecret())
-    .update(`${email}:${otp}`)
-    .digest("hex");
-}
-
-function verifyOtpHash(email: string, otp: string, otpHash: string) {
-  const expectedHash = hashOtp(email, otp);
-  const expectedBuffer = Buffer.from(expectedHash);
-  const storedBuffer = Buffer.from(otpHash);
-
-  return (
-    expectedBuffer.length === storedBuffer.length &&
-    timingSafeEqual(expectedBuffer, storedBuffer)
-  );
-}
 
 export class InstitutionService {
   constructor(
@@ -72,7 +45,7 @@ export class InstitutionService {
       );
     }
 
-    const otp = randomInt(100000, 1000000).toString();
+    const otp = generateNumericOtp();
     const expiresAt = new Date(Date.now() + otpTtlMinutes * 60 * 1000);
 
     await this.institutionRepository.createOtpVerification(
@@ -112,7 +85,14 @@ export class InstitutionService {
       );
     }
 
-    if (!verifyOtpHash(input.email, input.otp, otpVerification.otpHash)) {
+    if (
+      !verifyOtpHash(
+        input.email,
+        input.otp,
+        undefined,
+        otpVerification.otpHash,
+      )
+    ) {
       await this.institutionRepository.markOtpAttempt(otpVerification.id);
       throw new ApiError(400, "INVALID_OTP", "The OTP is incorrect.");
     }
