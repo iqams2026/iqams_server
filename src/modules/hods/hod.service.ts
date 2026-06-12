@@ -1,10 +1,21 @@
 import { ApiError } from "../../common/errors/api-error.js";
+import { sendMail } from "../../utils/mailer.js";
+import {
+  consumeVerifiedOtp,
+  getOtp,
+  markOtpAttempt,
+  markOtpVerified,
+  storeOtp,
+} from "../../utils/otp-cache.js";
+import { generateNumericOtp, hashOtp, verifyOtpHash } from "../../utils/otp.js";
 import { hashPassword } from "../../utils/password.js";
 import { HodRepository } from "./hod.repository.js";
 import type {
   CreateHodInput,
   ListHodsQuery,
+  SendHodOtpInput,
   UpdateHodInput,
+  VerifyHodOtpInput,
 } from "./hod.schemas.js";
 
 const missingScopeError = new ApiError(
@@ -12,6 +23,9 @@ const missingScopeError = new ApiError(
   "IQAC_INSTITUTION_SCOPE_REQUIRED",
   "Your IQAC account is not linked to an institution.",
 );
+const hodOtpPurpose = "HOD_ACCOUNT";
+const hodOtpTtlMinutes = 10;
+const maxOtpAttempts = 5;
 
 export class HodService {
   constructor(private readonly hodRepository = new HodRepository()) {}
@@ -48,6 +62,76 @@ export class HodService {
     );
   }
 
+  async sendOtp(input: SendHodOtpInput) {
+    await this.ensureUniqueEmail(input.email);
+
+    const otp = generateNumericOtp();
+    const expiresAt = new Date(Date.now() + hodOtpTtlMinutes * 60 * 1000);
+
+    storeOtp({
+      email: input.email,
+      expiresAt,
+      otpHash: hashOtp(input.email, otp, hodOtpPurpose),
+      purpose: hodOtpPurpose,
+    });
+
+    await sendMail({
+      subject: "IQAMS HOD email verification OTP",
+      text: `Your IQAMS HOD verification OTP is ${otp}. It expires in ${hodOtpTtlMinutes} minutes.`,
+      to: input.email,
+    });
+
+    return {
+      expiresAt,
+    };
+  }
+
+  async verifyOtp(input: VerifyHodOtpInput) {
+    const otpVerification = getOtp(input.email, hodOtpPurpose);
+
+    if (!otpVerification) {
+      throw new ApiError(
+        400,
+        "OTP_EXPIRED",
+        "The OTP is invalid or has expired.",
+      );
+    }
+
+    if (otpVerification.attempts >= maxOtpAttempts) {
+      throw new ApiError(
+        429,
+        "OTP_ATTEMPTS_EXCEEDED",
+        "Too many OTP attempts. Please request a new OTP.",
+      );
+    }
+
+    if (
+      !verifyOtpHash(
+        input.email,
+        input.otp,
+        hodOtpPurpose,
+        otpVerification.otpHash,
+      )
+    ) {
+      markOtpAttempt(otpVerification.id);
+      throw new ApiError(400, "INVALID_OTP", "The OTP is incorrect.");
+    }
+
+    const verifiedOtp = markOtpVerified(otpVerification.id);
+
+    if (!verifiedOtp) {
+      throw new ApiError(
+        400,
+        "OTP_EXPIRED",
+        "The OTP is invalid or has expired.",
+      );
+    }
+
+    return {
+      verificationId: verifiedOtp.id,
+    };
+  }
+
   async create(
     input: CreateHodInput,
     createdById: string,
@@ -61,6 +145,20 @@ export class HodService {
     );
     await this.ensureUniqueEmail(input.email);
     await this.ensureUniqueEmployeeCode(input.employeeCode);
+
+    const isVerifiedOtp = consumeVerifiedOtp(
+      input.hodOtpVerificationId,
+      input.email,
+      hodOtpPurpose,
+    );
+
+    if (!isVerifiedOtp) {
+      throw new ApiError(
+        400,
+        "HOD_EMAIL_NOT_VERIFIED",
+        "Please verify the HOD email before saving.",
+      );
+    }
 
     return this.hodRepository.createHod({
       createdById,

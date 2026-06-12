@@ -13,6 +13,7 @@ Flow:
 5. Backend sends the OTP through the configured SMTP account.
 6. User verifies the OTP.
 7. User enters and confirms a new password.
+   The frontend reset form provides an eye button on each password field so users can show or hide the value while typing.
 8. Backend updates `User.passwordHash` and consumes the OTP in one transaction.
 
 ## API Endpoints

@@ -231,6 +231,8 @@ HOD form fields:
 - Password
 - Confirm Password
 
+The Password and Confirm Password fields use the shared eye-button password input so IQAC users can show or hide values while creating a HOD account.
+
 HOD table actions:
 
 - Edit profile

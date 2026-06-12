@@ -40,6 +40,17 @@ EMAIL_NOT_REGISTERED_FOR_ROLE
 Your mail is not signed in for this role.
 ```
 
+The client login password field uses the shared eye-button password input so users can show or hide the typed value before submitting.
+
+Role-based login destinations:
+
+```txt
+ADMINISTRATOR -> /dashboard
+IQAC -> /iqac-dashboard
+HOD -> /hod-dashboard
+FACULTY -> /faculty-dashboard
+```
+
 ## Forgot Password Contract
 
 The forgot-password first step requires both:
@@ -54,6 +65,8 @@ The backend sends an OTP only when the email belongs to an active user with the 
 ```txt
 Your mail is not signed in for this role.
 ```
+
+The reset-password step uses the same shared password input for both new password fields.
 
 ## Role-Bound OTPs
 

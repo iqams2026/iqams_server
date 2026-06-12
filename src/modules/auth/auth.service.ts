@@ -1,6 +1,13 @@
 import { ApiError } from "../../common/errors/api-error.js";
 import { createApiToken } from "../../utils/api-token.js";
 import { sendMail } from "../../utils/mailer.js";
+import {
+  consumeVerifiedOtp,
+  getOtp,
+  markOtpAttempt,
+  markOtpVerified,
+  storeOtp,
+} from "../../utils/otp-cache.js";
 import { generateNumericOtp, hashOtp, verifyOtpHash } from "../../utils/otp.js";
 import { hashPassword, verifyPassword } from "../../utils/password.js";
 import { AuthRepository } from "./auth.repository.js";
@@ -91,12 +98,12 @@ export class AuthService {
     const otp = generateNumericOtp();
     const purpose = getPasswordResetOtpPurpose(input.role);
 
-    await this.authRepository.createPasswordResetOtpVerification(
-      input.email,
-      hashOtp(input.email, otp, purpose),
+    storeOtp({
+      email: input.email,
       expiresAt,
+      otpHash: hashOtp(input.email, otp, purpose),
       purpose,
-    );
+    });
 
     await sendMail({
       html: [
@@ -117,13 +124,9 @@ export class AuthService {
 
   async verifyForgotPasswordOtp(input: VerifyForgotPasswordOtpInput) {
     const purpose = getPasswordResetOtpPurpose(input.role);
-    const otpVerification =
-      await this.authRepository.findLatestPasswordResetOtpVerification(
-        input.email,
-        purpose,
-      );
+    const otpVerification = getOtp(input.email, purpose);
 
-    if (!otpVerification || otpVerification.expiresAt < new Date()) {
+    if (!otpVerification) {
       throw new ApiError(
         400,
         "OTP_EXPIRED",
@@ -147,13 +150,19 @@ export class AuthService {
         otpVerification.otpHash,
       )
     ) {
-      await this.authRepository.markOtpAttempt(otpVerification.id);
+      markOtpAttempt(otpVerification.id);
       throw new ApiError(400, "INVALID_OTP", "The OTP is incorrect.");
     }
 
-    const verifiedOtp = await this.authRepository.markOtpVerified(
-      otpVerification.id,
-    );
+    const verifiedOtp = markOtpVerified(otpVerification.id);
+
+    if (!verifiedOtp) {
+      throw new ApiError(
+        400,
+        "OTP_EXPIRED",
+        "The OTP is invalid or has expired.",
+      );
+    }
 
     return {
       verificationId: verifiedOtp.id,
@@ -170,13 +179,13 @@ export class AuthService {
       throw roleEmailMismatchError;
     }
 
-    const verifiedOtp = await this.authRepository.findVerifiedPasswordResetOtp(
+    const isVerifiedOtp = consumeVerifiedOtp(
       input.verificationId,
       input.email,
       getPasswordResetOtpPurpose(input.role),
     );
 
-    if (!verifiedOtp) {
+    if (!isVerifiedOtp) {
       throw new ApiError(
         400,
         "PASSWORD_RESET_INVALID",
@@ -184,10 +193,9 @@ export class AuthService {
       );
     }
 
-    await this.authRepository.resetPasswordWithOtp({
+    await this.authRepository.resetPassword({
       email: input.email,
       passwordHash: hashPassword(input.newPassword),
-      verificationId: input.verificationId,
     });
 
     return {

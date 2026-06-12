@@ -5,8 +5,10 @@ import type {
   CreateHodInput,
   HodIdParams,
   ListHodsQuery,
+  SendHodOtpInput,
   UpdateHodInput,
   UpdateHodStatusInput,
+  VerifyHodOtpInput,
 } from "./hod.schemas.js";
 
 export class HodController {
@@ -28,6 +30,26 @@ export class HodController {
   listDepartmentOptions = async (req: Request, res: Response) => {
     const result = await this.hodService.listDepartmentOptions(
       req.user?.institutionId,
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  };
+
+  sendOtp = async (req: Request, res: Response) => {
+    const result = await this.hodService.sendOtp(req.body as SendHodOtpInput);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  };
+
+  verifyOtp = async (req: Request, res: Response) => {
+    const result = await this.hodService.verifyOtp(
+      req.body as VerifyHodOtpInput,
     );
 
     res.status(200).json({

@@ -1,5 +1,12 @@
 import { ApiError } from "../../common/errors/api-error.js";
 import { sendMail } from "../../utils/mailer.js";
+import {
+  consumeVerifiedOtp,
+  getOtp,
+  markOtpAttempt,
+  markOtpVerified,
+  storeOtp,
+} from "../../utils/otp-cache.js";
 import { generateNumericOtp, hashOtp, verifyOtpHash } from "../../utils/otp.js";
 import { hashPassword } from "../../utils/password.js";
 import { InstitutionRepository } from "./institution.repository.js";
@@ -12,6 +19,7 @@ import type {
 
 const otpTtlMinutes = 10;
 const maxOtpAttempts = 5;
+const iqacOtpPurpose = "IQAC_ACCOUNT";
 
 export class InstitutionService {
   constructor(
@@ -48,11 +56,12 @@ export class InstitutionService {
     const otp = generateNumericOtp();
     const expiresAt = new Date(Date.now() + otpTtlMinutes * 60 * 1000);
 
-    await this.institutionRepository.createOtpVerification(
-      input.email,
-      hashOtp(input.email, otp),
+    storeOtp({
+      email: input.email,
       expiresAt,
-    );
+      otpHash: hashOtp(input.email, otp, iqacOtpPurpose),
+      purpose: iqacOtpPurpose,
+    });
 
     await sendMail({
       subject: "IQAMS IQAC email verification OTP",
@@ -66,10 +75,9 @@ export class InstitutionService {
   }
 
   async verifyIqacOtp(input: VerifyIqacOtpInput) {
-    const otpVerification =
-      await this.institutionRepository.findLatestOtpVerification(input.email);
+    const otpVerification = getOtp(input.email, iqacOtpPurpose);
 
-    if (!otpVerification || otpVerification.expiresAt < new Date()) {
+    if (!otpVerification) {
       throw new ApiError(
         400,
         "OTP_EXPIRED",
@@ -89,17 +97,23 @@ export class InstitutionService {
       !verifyOtpHash(
         input.email,
         input.otp,
-        undefined,
+        iqacOtpPurpose,
         otpVerification.otpHash,
       )
     ) {
-      await this.institutionRepository.markOtpAttempt(otpVerification.id);
+      markOtpAttempt(otpVerification.id);
       throw new ApiError(400, "INVALID_OTP", "The OTP is incorrect.");
     }
 
-    const verifiedOtp = await this.institutionRepository.markOtpVerified(
-      otpVerification.id,
-    );
+    const verifiedOtp = markOtpVerified(otpVerification.id);
+
+    if (!verifiedOtp) {
+      throw new ApiError(
+        400,
+        "OTP_EXPIRED",
+        "The OTP is invalid or has expired.",
+      );
+    }
 
     return {
       verificationId: verifiedOtp.id,
@@ -119,12 +133,13 @@ export class InstitutionService {
       );
     }
 
-    const verifiedOtp = await this.institutionRepository.findVerifiedOtp(
+    const isVerifiedOtp = consumeVerifiedOtp(
       input.iqacOtpVerificationId,
       input.iqacEmail,
+      iqacOtpPurpose,
     );
 
-    if (!verifiedOtp) {
+    if (!isVerifiedOtp) {
       throw new ApiError(
         400,
         "IQAC_EMAIL_NOT_VERIFIED",
@@ -138,7 +153,6 @@ export class InstitutionService {
       institutionType: input.institutionType,
       iqacEmail: input.iqacEmail,
       iqacName: input.iqacName,
-      iqacOtpVerificationId: input.iqacOtpVerificationId,
       iqacPasswordHash: hashPassword(input.iqacPassword),
       name: input.name,
       ownershipType: input.ownershipType,

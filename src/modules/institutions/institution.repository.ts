@@ -4,8 +4,6 @@ import type {
   ListInstitutionsQuery,
 } from "./institution.schemas.js";
 
-const iqacOtpPurpose = "IQAC_ACCOUNT";
-
 export class InstitutionRepository {
   async findMany(query: ListInstitutionsQuery) {
     const where = {
@@ -66,105 +64,12 @@ export class InstitutionRepository {
     });
   }
 
-  async createOtpVerification(email: string, otpHash: string, expiresAt: Date) {
-    await prisma.emailOtpVerification.updateMany({
-      where: {
-        consumedAt: null,
-        email,
-        purpose: iqacOtpPurpose,
-      },
-      data: {
-        consumedAt: new Date(),
-      },
-    });
-
-    return prisma.emailOtpVerification.create({
-      data: {
-        email,
-        expiresAt,
-        otpHash,
-        purpose: iqacOtpPurpose,
-      },
-      select: {
-        id: true,
-      },
-    });
-  }
-
-  findLatestOtpVerification(email: string) {
-    return prisma.emailOtpVerification.findFirst({
-      where: {
-        consumedAt: null,
-        email,
-        purpose: iqacOtpPurpose,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-      select: {
-        attempts: true,
-        expiresAt: true,
-        id: true,
-        otpHash: true,
-        verifiedAt: true,
-      },
-    });
-  }
-
-  markOtpAttempt(id: string) {
-    return prisma.emailOtpVerification.update({
-      where: {
-        id,
-      },
-      data: {
-        attempts: {
-          increment: 1,
-        },
-      },
-    });
-  }
-
-  markOtpVerified(id: string) {
-    return prisma.emailOtpVerification.update({
-      where: {
-        id,
-      },
-      data: {
-        verifiedAt: new Date(),
-      },
-      select: {
-        id: true,
-      },
-    });
-  }
-
-  findVerifiedOtp(id: string, email: string) {
-    return prisma.emailOtpVerification.findFirst({
-      where: {
-        consumedAt: null,
-        email,
-        expiresAt: {
-          gt: new Date(),
-        },
-        id,
-        purpose: iqacOtpPurpose,
-        verifiedAt: {
-          not: null,
-        },
-      },
-      select: {
-        id: true,
-      },
-    });
-  }
-
   createInstitutionWithIqac(input: {
     createdById: string;
     establishmentYear: number;
     institutionType: CreateInstitutionInput["institutionType"];
     iqacEmail: string;
     iqacName: string;
-    iqacOtpVerificationId: string;
     iqacPasswordHash: string;
     name: string;
     ownershipType: CreateInstitutionInput["ownershipType"];
@@ -215,15 +120,6 @@ export class InstitutionRepository {
           fullName: true,
           id: true,
           role: true,
-        },
-      });
-
-      await tx.emailOtpVerification.update({
-        where: {
-          id: input.iqacOtpVerificationId,
-        },
-        data: {
-          consumedAt: new Date(),
         },
       });
 

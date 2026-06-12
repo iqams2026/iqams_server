@@ -11,8 +11,10 @@ import {
   createHodSchema,
   hodIdParamsSchema,
   listHodsQuerySchema,
+  sendHodOtpSchema,
   updateHodSchema,
   updateHodStatusSchema,
+  verifyHodOtpSchema,
 } from "./hod.schemas.js";
 
 const hodRouter = Router();
@@ -23,6 +25,18 @@ hodRouter.use(requireAuth, requireRole("IQAC"));
 hodRouter.get(
   "/departments",
   hodController.listDepartmentOptions,
+);
+
+hodRouter.post(
+  "/send-otp",
+  validateBody(sendHodOtpSchema),
+  hodController.sendOtp,
+);
+
+hodRouter.post(
+  "/verify-otp",
+  validateBody(verifyHodOtpSchema),
+  hodController.verifyOtp,
 );
 
 hodRouter.get(

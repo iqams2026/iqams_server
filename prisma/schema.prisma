@@ -163,10 +163,12 @@ model User {
   isActive     Boolean  @default(true)
   institutionId String?
   facultyId     String?  @unique
+  academicYearId String?
 
   // Relations
   institution Institution? @relation(fields: [institutionId], references: [id])
   faculty     Faculty?     @relation(fields: [facultyId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle & Audit
   createdAt   DateTime  @default(now())
@@ -178,6 +180,7 @@ model User {
   @@index([deletedAt])
   @@index([isActive])
   @@index([institutionId])
+  @@index([academicYearId])
 }
 
 model EmailOtpVerification {
@@ -189,12 +192,16 @@ model EmailOtpVerification {
   expiresAt  DateTime
   verifiedAt DateTime?
   consumedAt DateTime?
+  academicYearId String?
+
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([email, purpose])
   @@index([expiresAt])
+  @@index([academicYearId])
 }
 
 
@@ -210,6 +217,7 @@ model Institution {
 
   // Relations
   departments    Department[]
+  academicYears  AcademicYear[]
   users          User[]
   hoi            Faculty?     @relation("HoiToInstitution", fields: [hoiFacultyId], references: [id])
   nbaCoordinator Faculty?     @relation("NbaCoordToInstitution", fields: [nbaCoordinatorFacultyId], references: [id])
@@ -228,6 +236,10 @@ model University {
   id      String  @id @default(uuid())
   name    String
   address String?
+  academicYearId String?
+
+  // Relations
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle & Audit
   createdAt   DateTime  @default(now())
@@ -237,16 +249,82 @@ model University {
   updatedById String?
 
   @@index([deletedAt])
+  @@index([academicYearId])
+}
+
+model AcademicYear {
+  id                  String @id @default(uuid())
+  institutionId       String
+  currentYear         String @map("Current Year")
+  currentAcademicYear String @map("Current Academic Year")
+
+  // Relations
+  institution Institution @relation(fields: [institutionId], references: [id])
+  users User[]
+  emailOtpVerifications EmailOtpVerification[]
+  universities University[]
+  departments Department[]
+  programs Program[]
+  programAccreditations ProgramAccreditation[]
+  faculties Faculty[]
+  facultyPublications FacultyPublication[]
+  students Student[]
+  studentAcademicRecords StudentAcademicRecord[]
+  courses Course[]
+  courseFiles CourseFile[]
+  courseOutcomes CourseOutcome[]
+  peos PEO[]
+  pos PO[]
+  psos PSO[]
+  assessmentComponents AssessmentComponent[]
+  assessments Assessment[]
+  assessmentQuestions AssessmentQuestion[]
+  studentAssessmentScores StudentAssessmentScore[]
+  studentQuestionScores StudentQuestionScore[]
+  coAttainments COAttainment[]
+  poAttainments POAttainment[]
+  psoAttainments PSOAttainment[]
+  surveys Survey[]
+  surveyResponses SurveyResponse[]
+  projects Project[]
+  internships Internship[]
+  placements Placement[]
+  events Event[]
+  evidenceDocuments EvidenceDocument[]
+  sarReports SarReport[]
+  coPoMappings COPOMapping[]
+  coPsoMappings COPSOMapping[]
+  studentCourseResults StudentCourseResult[]
+  projectStudents ProjectStudent[]
+  studentEventParticipations StudentEventParticipation[]
+  higherStudies HigherStudy[]
+  entrepreneurships Entrepreneurship[]
+
+  // Lifecycle & Audit
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdById String?
+  updatedById String?
+
+  @@unique([institutionId, currentYear])
+  @@unique([institutionId, currentAcademicYear])
+  @@index([institutionId])
+  @@index([deletedAt])
+  @@map("Academic Year")
 }
 
 model Department {
   id            String @id @default(uuid())
   institutionId String
+  academicYearId String?
   name          String
 
   // Relations
   institution Institution @relation(fields: [institutionId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
   programs    Program[]
+  courses     Course[]
   faculties   Faculty[]
   events      Event[]
 
@@ -259,18 +337,21 @@ model Department {
 
   @@unique([institutionId, name]) // Business Unique
   @@index([institutionId])
+  @@index([academicYearId])
   @@index([deletedAt])
 }
 
 model Program {
   id               String @id @default(uuid())
   departmentId     String
+  academicYearId   String?
   name             String
   degreeTitle      String
   sanctionedIntake Int
 
   // Relations
   department           Department             @relation(fields: [departmentId], references: [id])
+  academicYear         AcademicYear?          @relation(fields: [academicYearId], references: [id])
   accreditations       ProgramAccreditation[]
   students             Student[]
   courses              Course[]
@@ -293,18 +374,21 @@ model Program {
 
   @@unique([departmentId, name])
   @@index([departmentId])
+  @@index([academicYearId])
   @@index([deletedAt])
 }
 
 model ProgramAccreditation {
   id                String              @id @default(uuid())
   programId         String
+  academicYearId    String?
   accreditationType AccreditationStatus
   startDate         DateTime
   endDate           DateTime
 
   // Relations
   program Program @relation(fields: [programId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle & Audit
   createdAt   DateTime  @default(now())
@@ -314,11 +398,13 @@ model ProgramAccreditation {
   updatedById String?
 
   @@index([programId])
+  @@index([academicYearId])
 }
 
 model Faculty {
   id           String      @id @default(uuid())
   departmentId String
+  academicYearId String?
   employeeCode String      @unique
   fullName     String
   phone        String
@@ -328,8 +414,10 @@ model Faculty {
 
   // Relations
   department                Department           @relation(fields: [departmentId], references: [id])
+  academicYear              AcademicYear?        @relation(fields: [academicYearId], references: [id])
   publications              FacultyPublication[]
   guidedProjects            Project[]
+  assignedCourses           Course[]
   user                      User?
   institutionAsHoi          Institution?         @relation("HoiToInstitution")
   institutionAsNbaCoordinator Institution?       @relation("NbaCoordToInstitution")
@@ -342,18 +430,21 @@ model Faculty {
   updatedById String?
 
   @@index([departmentId])
+  @@index([academicYearId])
   @@index([deletedAt])
 }
 
 model FacultyPublication {
   id              String          @id @default(uuid())
   facultyId       String
+  academicYearId  String?
   title           String
   publicationType PublicationType
   doi             String?
 
   // Relations
   faculty Faculty @relation(fields: [facultyId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle & Audit
   createdAt   DateTime  @default(now())
@@ -363,11 +454,13 @@ model FacultyPublication {
   updatedById String?
 
   @@index([facultyId])
+  @@index([academicYearId])
 }
 
 model Student {
   id                 String @id @default(uuid())
   programId          String
+  academicYearId     String?
   rollNumber         String @unique
   registrationNumber String @unique
   fullName           String
@@ -377,6 +470,7 @@ model Student {
 
   // Relations
   program             Program                     @relation(fields: [programId], references: [id])
+  academicYear        AcademicYear?               @relation(fields: [academicYearId], references: [id])
   academicRecords     StudentAcademicRecord[]
   assessmentScores    StudentAssessmentScore[]
   internships         Internship[]
@@ -395,6 +489,7 @@ model Student {
   updatedById String?
 
   @@index([programId])
+  @@index([academicYearId])
   @@index([deletedAt])
 }
 
@@ -405,12 +500,14 @@ model Student {
 model StudentAcademicRecord {
   id        String @id @default(uuid())
   studentId String
+  academicYearId String?
   semester  Int
   sgpa      Float
   cgpa      Float
 
   // Relations
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle & Audit
   createdAt   DateTime  @default(now())
@@ -421,17 +518,25 @@ model StudentAcademicRecord {
 
   @@unique([studentId, semester])
   @@index([studentId])
+  @@index([academicYearId])
 }
 
 model Course {
   id          String @id @default(uuid())
-  programId   String
+  departmentId String
+  programId   String?
+  facultyId   String?
+  academicYearId String?
   courseCode  String
   courseTitle String
   credits     Float
 
   // Relations
-  program        Program               @relation(fields: [programId], references: [id])
+  department     Department            @relation(fields: [departmentId], references: [id])
+  program        Program?              @relation(fields: [programId], references: [id])
+  assignedFaculty Faculty?             @relation(fields: [facultyId], references: [id])
+  academicYear AcademicYear?           @relation(fields: [academicYearId], references: [id])
+  courseFile    CourseFile?
   courseOutcomes CourseOutcome[]
   assessments    Assessment[]
   coAttainments  COAttainment[]
@@ -444,19 +549,66 @@ model Course {
   createdById String?
   updatedById String?
 
-  @@unique([programId, courseCode])
+  @@unique([departmentId, courseCode])
+  @@index([departmentId])
+  @@index([facultyId])
   @@index([programId])
+  @@index([academicYearId])
   @@index([deletedAt])
 }
 
+model CourseFile {
+  id                         String @id @default(uuid())
+  courseId                   String @unique
+  academicYearId             String?
+  courseInstructorDetails    String?
+  courseContent              String?
+  prerequisites              String?
+  courseObjectives           String?
+  courseOutcomes             String?
+  coPoMapping                String?
+  syllabus                   String?
+  assessmentPlan             String?
+  teachingMethods            String?
+  timetable                  String?
+  studentList                String?
+  lessonPlan                 String?
+  syllabusCopy               String?
+  lectureNotes               String?
+  testPapers                 String?
+  schemeAndSolutions         String?
+  sampleAnswerPapers         String?
+  labPrograms                String?
+  markSheet                  String?
+  universityQuestionPapers   String?
+  internalResultAnalysis     String?
+  externalResultAnalysis     String?
+
+  // Relations
+  course Course @relation(fields: [courseId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
+
+  // Lifecycle & Audit
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdById String?
+  updatedById String?
+
+  @@index([courseId])
+  @@index([academicYearId])
+}
+
 model CourseOutcome {
-  id        String @id @default(uuid())
-  courseId  String
-  code      String
-  statement String
+  id                 String @id @default(uuid())
+  courseId           String
+  academicYearId     String?
+  code               String
+  statement          String
+  bloomTaxonomyLevel String?
 
   // Relations
   course              Course               @relation(fields: [courseId], references: [id])
+  academicYear        AcademicYear?        @relation(fields: [academicYearId], references: [id])
   assessmentQuestions AssessmentQuestion[]
   coAttainments       COAttainment[]
   poMappings          COPOMapping[]
@@ -471,16 +623,19 @@ model CourseOutcome {
 
   @@unique([courseId, code])
   @@index([courseId])
+  @@index([academicYearId])
 }
 
 model PEO {
   id          String @id @default(uuid())
   programId   String
+  academicYearId String?
   code        String
   description String
 
   // Relations
   program Program @relation(fields: [programId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -489,16 +644,19 @@ model PEO {
 
   @@unique([programId, code])
   @@index([programId])
+  @@index([academicYearId])
 }
 
 model PO {
   id          String @id @default(uuid())
   programId   String
+  academicYearId String?
   code        String
   description String
 
   // Relations
   program         Program           @relation(fields: [programId], references: [id])
+  academicYear    AcademicYear?     @relation(fields: [academicYearId], references: [id])
   poAttainments   POAttainment[]
   surveyResponses SurveyResponse[]
   coMappings      COPOMapping[]
@@ -510,16 +668,19 @@ model PO {
 
   @@unique([programId, code])
   @@index([programId])
+  @@index([academicYearId])
 }
 
 model PSO {
   id          String @id @default(uuid())
   programId   String
+  academicYearId String?
   code        String
   description String
 
   // Relations
   program        Program         @relation(fields: [programId], references: [id])
+  academicYear   AcademicYear?   @relation(fields: [academicYearId], references: [id])
   psoAttainments PSOAttainment[]
   coMappings     COPSOMapping[]
 
@@ -530,6 +691,7 @@ model PSO {
 
   @@unique([programId, code])
   @@index([programId])
+  @@index([academicYearId])
 }
 
 // ==========================================
@@ -539,11 +701,13 @@ model PSO {
 model AssessmentComponent {
   id            String             @id @default(uuid())
   programId     String
+  academicYearId String?
   name          String
   componentType AssessmentCategory
 
   // Relations
   program     Program      @relation(fields: [programId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
   assessments Assessment[]
 
   // Lifecycle
@@ -552,17 +716,20 @@ model AssessmentComponent {
   deletedAt DateTime?
 
   @@index([programId])
+  @@index([academicYearId])
 }
 
 model Assessment {
   id                    String   @id @default(uuid())
   courseId              String
   assessmentComponentId String
+  academicYearId        String?
   conductedOn           DateTime
 
   // Relations
   course              Course                   @relation(fields: [courseId], references: [id])
   assessmentComponent AssessmentComponent      @relation(fields: [assessmentComponentId], references: [id])
+  academicYear        AcademicYear?            @relation(fields: [academicYearId], references: [id])
   questions           AssessmentQuestion[]
   studentScores       StudentAssessmentScore[]
 
@@ -573,17 +740,20 @@ model Assessment {
 
   @@index([courseId])
   @@index([assessmentComponentId])
+  @@index([academicYearId])
 }
 
 model AssessmentQuestion {
   id           String @id @default(uuid())
   assessmentId String
   mappedCoId   String
+  academicYearId String?
   marks        Float
 
   // Relations
   assessment    Assessment             @relation(fields: [assessmentId], references: [id])
   mappedCo      CourseOutcome          @relation(fields: [mappedCoId], references: [id])
+  academicYear  AcademicYear?          @relation(fields: [academicYearId], references: [id])
   studentScores StudentQuestionScore[]
 
   // Lifecycle
@@ -592,17 +762,20 @@ model AssessmentQuestion {
   deletedAt DateTime?
 
   @@index([assessmentId])
+  @@index([academicYearId])
 }
 
 model StudentAssessmentScore {
   id           String @id @default(uuid())
   assessmentId String
   studentId    String
+  academicYearId String?
   totalMarks   Float
 
   // Relations
   assessment     Assessment             @relation(fields: [assessmentId], references: [id])
   student        Student                @relation(fields: [studentId], references: [id])
+  academicYear   AcademicYear?          @relation(fields: [academicYearId], references: [id])
   questionScores StudentQuestionScore[]
 
   // Lifecycle
@@ -613,17 +786,20 @@ model StudentAssessmentScore {
   @@unique([assessmentId, studentId])
   @@index([assessmentId])
   @@index([studentId])
+  @@index([academicYearId])
 }
 
 model StudentQuestionScore {
   id                  String @id @default(uuid())
   studentAssessmentId String
   questionId          String
+  academicYearId      String?
   marksObtained       Float
 
   // Relations
   studentAssessment StudentAssessmentScore @relation(fields: [studentAssessmentId], references: [id])
   question          AssessmentQuestion     @relation(fields: [questionId], references: [id])
+  academicYear      AcademicYear?          @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -631,17 +807,20 @@ model StudentQuestionScore {
   deletedAt DateTime?
 
   @@unique([studentAssessmentId, questionId])
+  @@index([academicYearId])
 }
 
 model COAttainment {
   id              String @id @default(uuid())
   courseId        String
   coId            String
+  academicYearId  String?
   attainmentLevel Float
 
   // Relations
   course Course        @relation(fields: [courseId], references: [id])
   co     CourseOutcome @relation(fields: [coId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -649,17 +828,20 @@ model COAttainment {
   deletedAt DateTime?
 
   @@unique([courseId, coId])
+  @@index([academicYearId])
 }
 
 model POAttainment {
   id                String @id @default(uuid())
   programId         String
   poId              String
+  academicYearId    String?
   overallAttainment Float
 
   // Relations
   program Program @relation(fields: [programId], references: [id])
   po      PO      @relation(fields: [poId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -667,17 +849,20 @@ model POAttainment {
   deletedAt DateTime?
 
   @@unique([programId, poId])
+  @@index([academicYearId])
 }
 
 model PSOAttainment {
   id                String @id @default(uuid())
   programId         String
   psoId             String
+  academicYearId    String?
   overallAttainment Float
 
   // Relations
   program Program @relation(fields: [programId], references: [id])
   pso     PSO     @relation(fields: [psoId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -685,6 +870,7 @@ model PSOAttainment {
   deletedAt DateTime?
 
   @@unique([programId, psoId])
+  @@index([academicYearId])
 }
 
 // ==========================================
@@ -694,11 +880,13 @@ model PSOAttainment {
 model Survey {
   id           String     @id @default(uuid())
   programId    String
+  academicYearId String?
   surveyType   SurveyType
   academicYear String
 
   // Relations
   program   Program          @relation(fields: [programId], references: [id])
+  academicYearRecord AcademicYear? @relation(fields: [academicYearId], references: [id])
   responses SurveyResponse[]
 
   // Lifecycle
@@ -707,17 +895,20 @@ model Survey {
   deletedAt DateTime?
 
   @@index([programId])
+  @@index([academicYearId])
 }
 
 model SurveyResponse {
   id       String @id @default(uuid())
   surveyId String
   poId     String
+  academicYearId String?
   score    Float
 
   // Relations
   survey Survey @relation(fields: [surveyId], references: [id])
   po     PO     @relation(fields: [poId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -725,18 +916,21 @@ model SurveyResponse {
   deletedAt DateTime?
 
   @@index([surveyId])
+  @@index([academicYearId])
 }
 
 model Project {
   id             String      @id @default(uuid())
   programId      String
   guideFacultyId String
+  academicYearId String?
   title          String
   projectType    ProjectType
 
   // Relations
   program      Program          @relation(fields: [programId], references: [id])
   guideFaculty Faculty          @relation(fields: [guideFacultyId], references: [id])
+  academicYear AcademicYear?    @relation(fields: [academicYearId], references: [id])
   students     ProjectStudent[]
 
   // Lifecycle
@@ -745,46 +939,57 @@ model Project {
   deletedAt DateTime?
 
   @@index([programId])
+  @@index([academicYearId])
 }
 
 model Internship {
   id            String @id @default(uuid())
   studentId     String
+  academicYearId String?
   companyName   String
   durationWeeks Int
 
   // Relations
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+
+  @@index([academicYearId])
 }
 
 model Placement {
   id          String @id @default(uuid())
   studentId   String
+  academicYearId String?
   companyName String
   packageLpa  Float
 
   // Relations
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+
+  @@index([academicYearId])
 }
 
 model Event {
   id           String    @id @default(uuid())
   departmentId String
+  academicYearId String?
   title        String
   eventType    EventType
 
   // Relations
   department Department                  @relation(fields: [departmentId], references: [id])
+  academicYear AcademicYear?             @relation(fields: [academicYearId], references: [id])
   students   StudentEventParticipation[]
 
   // Lifecycle
@@ -793,13 +998,18 @@ model Event {
   deletedAt DateTime?
 
   @@index([departmentId])
+  @@index([academicYearId])
 }
 
 model EvidenceDocument {
   id         String @id @default(uuid())
   entityType String // Could be converted to enum depending on scope (e.g. "EVENT", "PROJECT")
   entityId   String
+  academicYearId String?
   fileUrl    String
+
+  // Relations
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt   DateTime  @default(now())
@@ -809,16 +1019,19 @@ model EvidenceDocument {
   updatedById String?
 
   @@index([entityType, entityId])
+  @@index([academicYearId])
 }
 
 model SarReport {
   id           String @id @default(uuid())
   programId    String
+  academicYearId String?
   academicYear String
   pdfUrl       String
 
   // Relations
   program Program @relation(fields: [programId], references: [id])
+  academicYearRecord AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt   DateTime  @default(now())
@@ -828,6 +1041,7 @@ model SarReport {
   updatedById String?
 
   @@index([programId])
+  @@index([academicYearId])
 }
 
 // ==========================================
@@ -838,46 +1052,54 @@ model COPOMapping {
   id               String           @id @default(uuid())
   coId             String
   poId             String
+  academicYearId   String?
   correlationLevel CorrelationLevel
 
   // Relations
   co CourseOutcome @relation(fields: [coId], references: [id])
   po PO            @relation(fields: [poId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   @@unique([coId, poId])
+  @@index([academicYearId])
 }
 
 model COPSOMapping {
   id               String           @id @default(uuid())
   coId             String
   psoId            String
+  academicYearId   String?
   correlationLevel CorrelationLevel
 
   // Relations
   co  CourseOutcome @relation(fields: [coId], references: [id])
   pso PSO           @relation(fields: [psoId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
   @@unique([coId, psoId])
+  @@index([academicYearId])
 }
 
 model StudentCourseResult {
   id         String @id @default(uuid())
   studentId  String
   courseId   String
+  academicYearId String?
   totalMarks Float
   grade      String
 
   // Relations
   student Student @relation(fields: [studentId], references: [id])
   course  Course  @relation(fields: [courseId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -885,16 +1107,19 @@ model StudentCourseResult {
   deletedAt DateTime?
 
   @@unique([studentId, courseId])
+  @@index([academicYearId])
 }
 
 model ProjectStudent {
   id        String @id @default(uuid())
   projectId String
   studentId String
+  academicYearId String?
 
   // Relations
   project Project @relation(fields: [projectId], references: [id])
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -902,17 +1127,20 @@ model ProjectStudent {
 
   @@unique([projectId, studentId])
   @@index([studentId])
+  @@index([academicYearId])
 }
 
 model StudentEventParticipation {
   id        String  @id @default(uuid())
   eventId   String
   studentId String
+  academicYearId String?
   award     String?
 
   // Relations
   event   Event   @relation(fields: [eventId], references: [id])
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
@@ -920,6 +1148,7 @@ model StudentEventParticipation {
 
   @@unique([eventId, studentId])
   @@index([studentId])
+  @@index([academicYearId])
 }
 
 // ==========================================
@@ -929,29 +1158,37 @@ model StudentEventParticipation {
 model HigherStudy {
   id             String @id @default(uuid())
   studentId      String
+  academicYearId String?
   universityName String
   courseName     String
 
   // Relations
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+
+  @@index([academicYearId])
 }
 
 model Entrepreneurship {
   id          String  @id @default(uuid())
   studentId   String
+  academicYearId String?
   startupName String
   registered  Boolean
 
   // Relations
   student Student @relation(fields: [studentId], references: [id])
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
 
   // Lifecycle
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
+
+  @@index([academicYearId])
 }
